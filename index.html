@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SumberKopi — Open Agentic Website</title><style>
+body{font-family:system-ui,sans-serif;max-width:880px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#1d1710;background:#fbf7f0}
+.card{background:#fff;border:1px solid #e5d9c8;border-radius:14px;padding:1rem 1.25rem;margin:1rem 0}
+button{background:#5b3a1e;color:#fff;border:0;border-radius:8px;padding:.55rem 1rem;cursor:pointer}
+input,select{padding:.5rem;border:1px solid #cbb894;border-radius:8px} pre{white-space:pre-wrap;background:#f4ecdd;padding:1rem;border-radius:10px}
+.small{font-size:.9rem;color:#6b5a44}</style></head><body>
+<h1>☕ SumberKopi — an open agentic website</h1>
+<p>A small Indonesian coffee farm that publishes its own agent network. Humans chat below;
+other agents can fetch <a href="agent-manifest.json">agent-manifest.json</a> and
+<a href="sumberkopi.network.json">sumberkopi.network.json</a> and run the network in their own browser.
+Demo data — no payment, no shipping.</p>
+<div class="card"><h2>Ask the farm agents</h2>
+<p class="small">Try: “Which bean under Rp60.000?” · “V60 ratio for 2 cups” · “Farm visit slots”</p>
+<input id="q" size="52" value="Which bean under Rp60.000?"> <button id="ask">Ask</button>
+<pre id="out">Loading agent network…</pre><p class="small" id="trace"></p></div>
+<div class="card"><h2>Site actions (confirmation required for writes)</h2>
+<button id="add">Add Kawi Robusta to basket</button> <button id="visit">Plan Saturday visit (2 people)</button>
+<pre id="act">Basket and visits live only in this page's memory.</pre></div>
+<div class="card"><h2>⚙ AI model settings (optional BYOK)</h2>
+<p class="small">Default is a zero-key demo mode that answers deterministically from published site data.
+You may instead point the runtime at your own OpenAI-compatible router; your key stays in this
+origin's localStorage and is sent only to the router you choose — never to peer sites.</p>
+<label>Router base URL <input id="router" size="38" placeholder="https://router.example/v1"></label><br><br>
+<label>Model <input id="model" size="28" placeholder="model-id"></label>
+<label>Key <input id="key" type="password" size="28" autocomplete="off"></label>
+<button id="save">Save locally</button> <button id="wipe">Delete key</button> <span class="small" id="saved"></span></div>
+<script type="module">
+import { runNetwork, createSite } from './runtime/agentic-runtime.js';
+const net = await (await fetch('sumberkopi.network.json')).json();
+const site = createSite();
+const out = document.getElementById('out'); out.textContent = 'Network loaded: ' + net.metadata.name + ' (front agent: ' + net.metadata.front_man + ')';
+document.getElementById('ask').onclick = () => {
+  const r = runNetwork(net, document.getElementById('q').value, site);
+  out.textContent = r.answer || JSON.stringify(r, null, 2);
+  document.getElementById('trace').textContent = 'Trace: ' + (r.trace||[]).map(t => t.agent + ':' + t.event).join(' → ') + ' · mode: ' + r.mode;
+};
+const act = document.getElementById('act');
+function confirmWrite(label, fn) {
+  const pending = fn({ confirmed: false });
+  if (pending.status === 'needs_confirmation' && confirm(label + '\n' + JSON.stringify(pending.args))) act.textContent = JSON.stringify(fn({ confirmed: true }), null, 2);
+  else act.textContent = 'Cancelled — nothing changed.';
+}
+document.getElementById('add').onclick = () => confirmWrite('Add to basket?', o => site.add_to_basket({ bean_id: 'kawi-robusta', qty: 1 }, o));
+document.getElementById('visit').onclick = () => confirmWrite('Reserve demo visit?', o => site.plan_visit({ slot_id: 'sat-0900', party_size: 2 }, o));
+document.getElementById('save').onclick = () => { localStorage.setItem('sumberkopi-byok', JSON.stringify({ router: router.value, model: model.value, key: key.value })); saved.textContent = 'Saved in this browser only.'; };
+document.getElementById('wipe').onclick = () => { localStorage.removeItem('sumberkopi-byok'); key.value=''; saved.textContent = 'Key deleted.'; };
+</script></body></html>
